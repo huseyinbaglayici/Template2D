@@ -1,8 +1,8 @@
 # Template2D
 
-Unity 6.2 template for 2D portrait mobile games (Built-in Render Pipeline).
+Unity 6.0 LTS template for 2D portrait mobile games (Built-in Render Pipeline).
 
-Requires Unity 6000.2.6f1.
+Requires Unity 6000.0.85f2 (Unity 6.0 LTS).
 
 ## Getting started
 1. Open the project and wait for packages to install.
