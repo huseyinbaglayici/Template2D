@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Project.Core.Services
 {
     /// <summary>
-    /// Application-wide service registry. The Bootstrapper registers every service explicitly,
+    /// Application-wide service registry. The StarterSceneController registers every service explicitly,
     /// in order, so the dependency graph is readable in one place (no reflection, IL2CPP-safe).
     /// </summary>
     public static class Services
@@ -22,7 +22,7 @@ namespace Project.Core.Services
         {
             if (Registry.TryGetValue(typeof(T), out var service)) return (T)service;
             throw new InvalidOperationException(
-                $"Service {typeof(T).Name} is not registered. Start the game from the Boot scene.");
+                $"Service {typeof(T).Name} is not registered. Start the game from the Starter scene.");
         }
 
         public static bool TryGet<T>(out T service) where T : class

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Project.Core.Audio
 {
     /// <summary>
-    /// Maps string ids ("ui_click", "music_home") to clips so code never references clips directly.
+    /// Maps string ids ("ui_click", "music_menu") to clips so code never references clips directly.
     /// An entry may exist without a clip yet: it documents a sound the game expects and plays nothing.
     /// </summary>
     [CreateAssetMenu(menuName = "Project/Audio Library", fileName = "AudioLibrary")]

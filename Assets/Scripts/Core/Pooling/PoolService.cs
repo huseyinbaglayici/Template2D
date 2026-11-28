@@ -1,105 +1,134 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Pool;
+using Object = UnityEngine.Object;
 
 namespace Project.Core.Pooling
 {
-    /// <summary>Read-only view of a pool, used by the Pool Monitor window.</summary>
-    public readonly struct PoolStats
+    /// <summary>Optional callbacks for any component on a pooled object or its children.</summary>
+    public interface IPoolable
     {
-        public readonly string Name;
-        public readonly int InUse;
-        public readonly int Available;
-        public readonly int Max;
-        public readonly int Grows;
-
-        public PoolStats(string name, int inUse, int available, int max, int grows)
-        {
-            Name = name;
-            InUse = inUse;
-            Available = available;
-            Max = max;
-            Grows = grows;
-        }
+        void OnSpawn();
+        void OnDespawn();
     }
 
     /// <summary>
-    /// Owns one <see cref="ComponentPool{T}"/> per prefab. Pools are created from a <see cref="PoolConfig"/>
-    /// when a context starts (warm-up) and lazily on first use for prefabs missing from the config.
+    /// One Unity <see cref="ObjectPool{T}"/> per prefab, created on first use. Instances are kept under
+    /// the pool root in the Starter scene, so unloading a content scene never destroys them.
     /// </summary>
     public sealed class PoolService : IDisposable
     {
-        private const int DefaultMaxCount = 16;
-
         private readonly Transform _root;
-        private readonly Dictionary<GameObject, ComponentPool<Transform>> _byPrefab = new();
-        private readonly Dictionary<object, ComponentPool<Transform>> _byPool = new();
+        private readonly Dictionary<GameObject, ObjectPool<GameObject>> _pools = new();
+        private readonly Dictionary<GameObject, ObjectPool<GameObject>> _spawned = new();
+        private readonly Dictionary<GameObject, IPoolable[]> _callbacks = new();
+        private readonly List<GameObject> _buffer = new();
 
         public PoolService(Transform root)
         {
             _root = root;
         }
 
-        public void Prewarm(PoolConfig config)
+        /// <summary>Makes sure at least <paramref name="count"/> instances exist, e.g. when a level starts.</summary>
+        public void Prewarm(GameObject prefab, int count)
         {
-            if (config == null) return;
-            foreach (var entry in config.Entries)
-            {
-                if (entry.Prefab == null) continue;
-                var pool = GetOrCreate(entry.Prefab, entry.MaxCount);
-                pool.Warm(entry.WarmCount - pool.TotalCreated);
-            }
+            var pool = GetPool(prefab);
+            _buffer.Clear();
+            for (var i = 0; i < count; i++) _buffer.Add(pool.Get());
+            foreach (var instance in _buffer) pool.Release(instance);
+            _buffer.Clear();
         }
 
         public T Spawn<T>(T prefab, Vector3 position, Transform parent = null) where T : Component
         {
-            var instance = GetOrCreate(prefab.gameObject, DefaultMaxCount).Get();
-            if (parent != null) instance.SetParent(parent, false);
-            instance.position = position;
+            var pool = GetPool(prefab.gameObject);
+            var instance = pool.Get();
+            _spawned.Add(instance, pool);
+
+            var transform = instance.transform;
+            if (parent != null) transform.SetParent(parent, false);
+            transform.position = position;
+            instance.SetActive(true);
+            foreach (var callback in _callbacks[instance]) callback.OnSpawn();
             return instance.GetComponent<T>();
         }
 
         public void Despawn(Component instance)
         {
             if (instance == null) return;
-            var handle = instance.GetComponent<PoolHandle>();
-            if (handle != null && handle.Owner != null && _byPool.TryGetValue(handle.Owner, out var pool)
-                && pool.Return(instance.transform))
+            var go = instance.gameObject;
+            if (_spawned.Remove(go, out var pool))
+            {
+                Release(go, pool);
                 return;
+            }
 
-            Debug.LogWarning($"[Pool] '{instance.name}' is not spawned from a pool; destroying it instead.");
-            UnityEngine.Object.Destroy(instance.gameObject);
+            if (_callbacks.ContainsKey(go))
+            {
+                Debug.LogWarning($"[Pool] '{go.name}' is already despawned.");
+                return;
+            }
+
+            Debug.LogWarning($"[Pool] '{go.name}' is not spawned from a pool; destroying it instead.");
+            Object.Destroy(go);
         }
 
-        /// <summary>Returns every spawned object, e.g. when a level ends.</summary>
+        /// <summary>Returns every spawned object, e.g. when a level ends or the scene changes.</summary>
         public void DespawnAll()
         {
-            foreach (var pool in _byPrefab.Values) pool.ReturnAll();
-        }
-
-        public void CollectStats(List<PoolStats> into)
-        {
-            into.Clear();
-            foreach (var pool in _byPrefab.Values)
-                into.Add(new PoolStats(pool.Name, pool.InUseCount, pool.AvailableCount, pool.MaxCount, pool.GrowCount));
+            _buffer.Clear();
+            _buffer.AddRange(_spawned.Keys);
+            foreach (var go in _buffer)
+            {
+                _spawned.Remove(go, out var pool);
+                if (go == null) _callbacks.Remove(go); // destroyed from outside the pool
+                else Release(go, pool);
+            }
+            _buffer.Clear();
         }
 
         public void Dispose()
         {
-            foreach (var pool in _byPrefab.Values) pool.DestroyAll();
-            _byPrefab.Clear();
-            _byPool.Clear();
+            DespawnAll();
+            foreach (var pool in _pools.Values) pool.Clear();
+            _pools.Clear();
+            _callbacks.Clear();
         }
 
-        private ComponentPool<Transform> GetOrCreate(GameObject prefab, int maxCount)
+        private void Release(GameObject go, ObjectPool<GameObject> pool)
         {
-            if (_byPrefab.TryGetValue(prefab, out var pool)) return pool;
+            foreach (var callback in _callbacks[go]) callback.OnDespawn();
+            pool.Release(go);
+        }
+
+        private ObjectPool<GameObject> GetPool(GameObject prefab)
+        {
+            if (_pools.TryGetValue(prefab, out var pool)) return pool;
 
             var container = new GameObject($"Pool - {prefab.name}").transform;
             container.SetParent(_root, false);
-            pool = new ComponentPool<Transform>(prefab.transform, container, 0, maxCount);
-            _byPrefab.Add(prefab, pool);
-            _byPool.Add(pool, pool);
+            pool = new ObjectPool<GameObject>(
+                createFunc: () =>
+                {
+                    var go = Object.Instantiate(prefab, container);
+                    go.name = prefab.name;
+                    go.SetActive(false);
+                    _callbacks[go] = go.GetComponentsInChildren<IPoolable>(true);
+                    return go;
+                },
+                actionOnRelease: go =>
+                {
+                    go.SetActive(false);
+                    go.transform.SetParent(container, false);
+                },
+                actionOnDestroy: go =>
+                {
+                    _callbacks.Remove(go);
+                    Object.Destroy(go);
+                },
+                collectionCheck: false);
+            _pools.Add(prefab, pool);
             return pool;
         }
     }

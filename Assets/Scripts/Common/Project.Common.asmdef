@@ -3,8 +3,6 @@
     "rootNamespace": "Project.Common",
     "references": [
         "Project.Core",
-        "PrimeTween.Runtime",
-        "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

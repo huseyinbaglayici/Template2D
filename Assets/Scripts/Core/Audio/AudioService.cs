@@ -4,35 +4,31 @@ namespace Project.Core.Audio
 {
     /// <summary>
     /// One music source plus a small round-robin set of SFX sources (no AudioSource is created at runtime).
-    /// Mute flags are persisted through the SettingsService by the caller.
+    /// Mute flags are owned and persisted by the SettingsService.
     /// </summary>
     public sealed class AudioService : MonoBehaviour
     {
-        [SerializeField] private AudioLibrary _library;
         [SerializeField, Range(1, 16)] private int _sfxSourceCount = 8;
 
         private readonly System.Collections.Generic.HashSet<string> _warnedIds = new();
+        private AudioLibrary _library;
         private AudioSource _music;
         private AudioSource[] _sfx;
         private int _nextSfx;
         private string _currentMusicId;
+        private bool _sfxMuted;
 
-        public bool MusicMuted { get; private set; }
-        public bool SfxMuted { get; private set; }
-
-        public void Initialize(AudioLibrary library, bool musicMuted, bool sfxMuted)
+        public void Initialize(AudioLibrary library)
         {
-            if (library != null) _library = library;
+            _library = library;
             _music = CreateSource("Music", loop: true);
             _sfx = new AudioSource[_sfxSourceCount];
             for (var i = 0; i < _sfx.Length; i++) _sfx[i] = CreateSource($"Sfx {i}", loop: false);
-            SetMusicMuted(musicMuted);
-            SetSfxMuted(sfxMuted);
         }
 
         public void PlaySfx(string id, float pitch = 1f)
         {
-            if (SfxMuted || _sfx == null || !TryClip(id, out var entry)) return;
+            if (_sfxMuted || _sfx == null || !TryClip(id, out var entry)) return;
             var source = _sfx[_nextSfx];
             _nextSfx = (_nextSfx + 1) % _sfx.Length;
             source.pitch = pitch;
@@ -53,19 +49,12 @@ namespace Project.Core.Audio
             _music.Play();
         }
 
-        public void StopMusic()
-        {
-            _currentMusicId = null;
-            if (_music != null) _music.Stop();
-        }
-
         public void SetMusicMuted(bool muted)
         {
-            MusicMuted = muted;
             if (_music != null) _music.mute = muted;
         }
 
-        public void SetSfxMuted(bool muted) => SfxMuted = muted;
+        public void SetSfxMuted(bool muted) => _sfxMuted = muted;
 
         private bool TryClip(string id, out AudioLibrary.Entry entry)
         {

@@ -25,12 +25,12 @@ namespace Project.Common.UI
             gameObject.SetActive(true);
             SetProgress(0f);
             _group.blocksRaycasts = true;
-            await TweenPresets.FadeIn(_group);
+            await TweenPresets.FadeIn(_group).AwaitCompletion();
         }
 
         public async Awaitable HideAsync()
         {
-            await TweenPresets.FadeOut(_group);
+            await TweenPresets.FadeOut(_group).AwaitCompletion();
             _group.blocksRaycasts = false;
             gameObject.SetActive(false);
         }

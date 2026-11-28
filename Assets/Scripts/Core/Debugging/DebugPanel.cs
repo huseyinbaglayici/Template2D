@@ -20,8 +20,6 @@ namespace Project.Core.Debugging
         private float _fpsTimer;
         private int _frames;
         private float _fps;
-        private float _worstFrameMs;
-        private float _windowWorstMs;
         private GUIStyle _label;
         private Vector2 _scroll;
 
@@ -47,14 +45,11 @@ namespace Project.Core.Debugging
         {
             _frames++;
             _fpsTimer += Time.unscaledDeltaTime;
-            _windowWorstMs = Mathf.Max(_windowWorstMs, Time.unscaledDeltaTime * 1000f);
             if (_fpsTimer >= 0.5f)
             {
                 _fps = _frames / _fpsTimer;
-                _worstFrameMs = _windowWorstMs;
                 _frames = 0;
                 _fpsTimer = 0f;
-                _windowWorstMs = 0f;
             }
 
             var keyboard = Keyboard.current;
@@ -73,7 +68,7 @@ namespace Project.Core.Debugging
             if (_showFps)
             {
                 _label.normal.textColor = _fps >= 55 ? Color.green : _fps >= 30 ? Color.yellow : Color.red;
-                GUI.Label(new Rect(8, 8, 260, 22), $"{_fps:0} FPS  (worst {_worstFrameMs:0.0} ms)", _label);
+                GUI.Label(new Rect(8, 8, 160, 22), $"{_fps:0} FPS", _label);
             }
 
             if (!_open) return;

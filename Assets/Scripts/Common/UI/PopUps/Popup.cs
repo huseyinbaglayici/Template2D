@@ -31,8 +31,8 @@ namespace Project.Common.UI.PopUps
             IsOpen = true;
             _group.interactable = false;
             OnShow(args);
-            _ = TweenPresets.PopIn(_content);
-            await TweenPresets.FadeIn(_group);
+            TweenPresets.PopIn(_content);
+            await TweenPresets.FadeIn(_group).AwaitCompletion();
             _group.interactable = true;
             _group.blocksRaycasts = true;
         }
@@ -43,10 +43,9 @@ namespace Project.Common.UI.PopUps
             if (!IsOpen) return;
             IsOpen = false;
             _group.interactable = false;
-            _ = TweenPresets.PopOut(_content);
-            await TweenPresets.FadeOut(_group);
+            TweenPresets.PopOut(_content);
+            await TweenPresets.FadeOut(_group).AwaitCompletion();
             gameObject.SetActive(false);
-            OnHidden();
             Closed?.Invoke(this);
         }
 
@@ -55,11 +54,9 @@ namespace Project.Common.UI.PopUps
             if (!IsOpen) return;
             IsOpen = false;
             gameObject.SetActive(false);
-            OnHidden();
             Closed?.Invoke(this);
         }
 
         protected virtual void OnShow(object args) { }
-        protected virtual void OnHidden() { }
     }
 }

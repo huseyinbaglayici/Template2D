@@ -16,18 +16,9 @@ MonoBehaviour:
   - Id: ui_click
     Clip: {fileID: 0}
     Volume: 1
-  - Id: collect
+  - Id: music_menu
     Clip: {fileID: 0}
     Volume: 1
-  - Id: win
-    Clip: {fileID: 0}
-    Volume: 1
-  - Id: lose
-    Clip: {fileID: 0}
-    Volume: 1
-  - Id: music_home
-    Clip: {fileID: 0}
-    Volume: 1
-  - Id: music_game
+  - Id: music_gameplay
     Clip: {fileID: 0}
     Volume: 1
