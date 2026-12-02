@@ -36,6 +36,9 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
+# Test Runner scene left behind by an interrupted play-mode run
+/[Aa]ssets/InitTestScene*
+
 # -------------------------------
 # IDE files
 # -------------------------------
@@ -61,6 +64,7 @@ crashlytics-build.properties
 *.mdb
 *.opendb
 *.VC.db
+*.DotSettings
 
 # Gradle cache and exported Android/OBJ output
 .gradle/
